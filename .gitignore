@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+deberta-v3/
+smoke_output*/
+*.log

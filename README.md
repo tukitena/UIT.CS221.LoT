@@ -1,3 +1,12 @@
+> **About this fork (UIT – CS232 course project).**
+> This repository is a reproduction of the paper *Language of Thought Shapes Output Diversity in Large Language Models*
+> by **Shaoyang Xu and Wenxuan Zhang** ([arXiv:2601.11227](https://arxiv.org/abs/2601.11227)).
+> All original code, prompts, data and results belong to the authors and come from their official repository
+> [iNLP-Lab/Multilingual-LoT-Diversity](https://github.com/iNLP-Lab/Multilingual-LoT-Diversity); the original commit history is kept.
+> Our additions are small optional flags to run on smaller GPUs, `requirements.txt`, `run_pipeline.sh`, and
+> **[REPRODUCE.md](REPRODUCE.md)** (reproduction guide and our results, in Vietnamese).
+> If you use this work, please cite the original paper (see [Citation](#citation)).
+
 # Multilingual-LoT-Diversity
 
 The official code of [Language of Thought Shapes Output Diversity in Large Language Models](https://arxiv.org/abs/2601.11227).

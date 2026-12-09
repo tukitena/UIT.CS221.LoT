@@ -1,21 +1,28 @@
 import json
-from transformers import AutoTokenizer
 import os
 import numpy as np
 
-model = "Qwen3-8B"
+import argparse
+_p = argparse.ArgumentParser()
+_p.add_argument("--model", default="Qwen3-8B")
+_p.add_argument("--temperature", type=float, default=0.6)
+_p.add_argument("--sample_num", type=int, default=20)
+_p.add_argument("--flag", type=int, default=0)
+_p.add_argument("--output-dir", default="evaluation_results")
+_a = _p.parse_args()
+model = _a.model
 languages = ["en", "it", "ms", "zh", "ru", "de", "iw", "bg", "da", "no", "sv",
              "es", "tl", "oc", "fr", "mix"]
-temperature = 0.6
+temperature = _a.temperature
 data = "novelty"
-output_dir = "evaluation_results"
+output_dir = _a.output_dir
 result_table = {}
 
 for lang in languages:
     if lang == 'mix':
-        path =  f"{output_dir}/{model}_multilingual_{temperature}_20_0_similarity.jsonl"
+        path =  f"{output_dir}/{model}_multilingual_{temperature}_{_a.sample_num}_{_a.flag}_similarity.jsonl"
     else:
-        path = f"{output_dir}/{model}_{lang}_{temperature}_20_0_similarity.jsonl"
+        path = f"{output_dir}/{model}_{lang}_{temperature}_{_a.sample_num}_{_a.flag}_similarity.jsonl"
 
     if not os.path.exists(path):
         raise FileNotFoundError(path)

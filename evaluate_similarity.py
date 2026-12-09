@@ -13,10 +13,12 @@ import vllm
 from vllm import LLM
 
 
-def process_instances(instances, output_file):
+def process_instances(instances, output_file, embed_model="Qwen/Qwen3-Embedding-8B",
+                      cpu_offload_gb=0.0, max_model_len=None, gpu_memory_utilization=0.9):
     if os.path.exists(output_file):
         exit("exists")
-    model = LLM(model="Qwen/Qwen3-Embedding-8B", task="embed")
+    model = LLM(model=embed_model, task="embed", cpu_offload_gb=cpu_offload_gb,
+                max_model_len=max_model_len, gpu_memory_utilization=gpu_memory_utilization)
     all_input_texts = []
     sample_num_lst = []
     for instance in instances:
@@ -77,7 +79,15 @@ def main():
         "--sample_num", type=int, default=20
     )
 
+    # --- Added for reproduction on smaller GPUs (defaults = original paper setting) ---
+    parser.add_argument("--embed-model", type=str, default="Qwen/Qwen3-Embedding-8B")
+    parser.add_argument("--cpu-offload-gb", type=float, default=0.0,
+                        help="Offload part of the embedding model weights to CPU RAM.")
+    parser.add_argument("--max-model-len", type=int, default=None)
+    parser.add_argument("--gpu-memory-utilization", type=float, default=0.9)
+
     args = parser.parse_args()
+    os.makedirs(args.output_dir, exist_ok=True)
 
     eval_dir = args.eval_dir
     model = args.model
@@ -138,7 +148,8 @@ def main():
     else:
         output_file = f"{args.output_dir}/{model}_multilingual_{temperature}_{sample_num}_{flag}_similarity.jsonl"
     print(output_file)
-    process_instances(instances, output_file)
+    process_instances(instances, output_file, args.embed_model, args.cpu_offload_gb,
+                      args.max_model_len, args.gpu_memory_utilization)
     print(output_file)
 
 

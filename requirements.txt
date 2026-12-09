@@ -1,0 +1,16 @@
+# Môi trường đã dùng để chạy lại (Linux / WSL2 Ubuntu 22.04, Python 3.12, CUDA GPU).
+# vLLM 0.8.5 KHÔNG chạy trên Windows gốc -> dùng WSL2 hoặc Linux.
+# torch==2.6.0 được cài kèm vllm==0.8.5.
+# Danh sách đầy đủ của tác giả gốc: pip_packages.txt
+vllm==0.8.5
+torch==2.6.0
+transformers==4.57.3
+datasets==4.4.1
+numpy<2.3
+scikit-learn==1.8.0
+matplotlib
+adjustText
+aiofiles
+pydantic
+openai==2.8.1
+huggingface_hub

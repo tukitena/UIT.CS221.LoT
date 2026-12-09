@@ -247,6 +247,7 @@ async def main():
     )
     args = parser.parse_args()
     equivalence_alg = EQUIVALENCE_ALGS[args.alg]
+    os.makedirs(args.output_dir, exist_ok=True)
 
     eval_dir = args.eval_dir
     model = args.model

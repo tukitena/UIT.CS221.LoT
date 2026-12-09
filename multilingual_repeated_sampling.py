@@ -56,6 +56,13 @@ def parse_args():
         default=0.95,
         help=("Fraction of GPU memory vLLM is allowed to allocate (0.0, 1.0]."),
     )
+    # --- Added for reproduction on smaller GPUs (defaults = original paper setting) ---
+    parser.add_argument("--max-model-len", type=int, default=16384,
+                        help="vLLM max_model_len (paper: 16384). Lower it on small GPUs.")
+    parser.add_argument("--max-tokens", type=int, default=8192,
+                        help="Max new tokens per generation (paper: 8192).")
+    parser.add_argument("--num-questions", type=int, default=0,
+                        help="Use only the first N questions (0 = all, paper setting).")
     return parser.parse_args()
 
 path = "prompt_for_thinking_language_control.json"
@@ -89,6 +96,8 @@ def main(
     elif args.data_name == "infinity":
         ds = load_dataset("liweijiang/infinite-chats-eval")
         questions = ds['train']['query']
+    if args.num_questions > 0:
+        questions = questions[:args.num_questions]
     ### Step 1. Thinking Language Control and Repeated Sampling (Sec 3.1)
     language = args.language
     language_system_prompt = lang_prompt_final_dict[language]['system_prompt']
@@ -111,7 +120,7 @@ def main(
         trust_remote_code=trust_remote_code,
         max_num_seqs=max_num_seqs,
         gpu_memory_utilization=gpu_memory_utilization,
-        max_model_len=16384
+        max_model_len=args.max_model_len
     )
 
     tokenizer = llm.get_tokenizer()
@@ -145,7 +154,7 @@ def main(
             prompts.append(p1)
 
     sampling_params = SamplingParams(
-            temperature=args.temperature, max_tokens=8192, n=args.sample_num, seed=42, top_p=0.95, top_k=20,
+            temperature=args.temperature, max_tokens=args.max_tokens, n=args.sample_num, seed=42, top_p=0.95, top_k=20,
         )
     results = []
     outputs = llm.generate(prompts, sampling_params)
@@ -193,7 +202,7 @@ def main(
             continue
     
     sampling_params = SamplingParams(
-        temperature=args.temperature, max_tokens=8192, n=1, seed=42, top_p=0.95, top_k=20,
+        temperature=args.temperature, max_tokens=args.max_tokens, n=1, seed=42, top_p=0.95, top_k=20,
     )
     outputs = llm.generate(new_prompts, sampling_params)
     for id_, output in enumerate(outputs):
