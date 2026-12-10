@@ -60,9 +60,21 @@ uv venv -p 3.12 ~/cssl-venv && source ~/cssl-venv/bin/activate
 uv pip install -r requirements.txt
 python -c "import torch, vllm; print(vllm.__version__, torch.cuda.is_available())"   # 0.8.5 True
 
-# Classifier dùng cho Distinct Score (evaluate_distinct.py đọc thư mục ./deberta-v3)
-huggingface-cli download yimingzhang/deberta-v3-large-generation-similarity --local-dir deberta-v3
+# Tải trước model, để log không đứng yên lâu ở dòng "Starting to load model" lần chạy đầu
+hf download Qwen/Qwen3-1.7B
+hf download Qwen/Qwen3-Embedding-0.6B          # chỉ máy chạy chấm điểm cần
+
+# Classifier dùng cho Distinct Score (evaluate_distinct.py đọc thư mục ./deberta-v3).
+# Repo này không có tokenizer: lấy tokenizer từ model gốc microsoft/deberta-v3-large.
+hf download yimingzhang/deberta-v3-large-generation-similarity --local-dir deberta-v3
+hf download microsoft/deberta-v3-large spm.model tokenizer_config.json --local-dir deberta-v3
+sha256sum deberta-v3/model.safetensors   # db7b5f11004905d8701c715b2799b487de44503e11600c55380caaac444fc406
 ```
+
+Nếu tải bị đứng giữa chừng (hay gặp khi ghi lên `/mnt/d` từ WSL), hãy tải vào thư mục Linux
+(`--local-dir ~/deberta-v3`) rồi chép sang. Nếu một bước chấm điểm bị lỗi, nó để lại file kết quả
+rỗng trong `<RES_DIR>`: phải xoá file rỗng đó (`find <RES_DIR> -size 0 -delete`), nếu không
+`evaluate_distinct.py` sẽ in `exist` và bỏ qua ngôn ngữ đó.
 
 ## 4. Chạy
 
@@ -93,6 +105,8 @@ EMBED_MODEL=Qwen/Qwen3-Embedding-0.6B bash run_pipeline.sh
 | `STEPS` | `generate distinct similarity show` | Chọn bước cần chạy |
 | `LANGS` | 15 ngôn ngữ | Cột `mix` chỉ được tính khi chạy đủ 15 ngôn ngữ |
 
+Thời gian đo được trên GPU 8 GB, ước lượng cho đủ 100 câu và cách chia việc cho nhóm: xem [TIMING.md](TIMING.md).
+
 Có thể dừng script giữa chừng rồi chạy lại: ngôn ngữ nào đã có file kết quả sẽ được bỏ qua.
 Muốn chạy lại một ngôn ngữ thì xoá file tương ứng của ngôn ngữ đó.
 
@@ -104,6 +118,9 @@ Kết quả gốc của tác giả (Qwen3-8B) có sẵn trong repo. Xem bằng l
 Các thay đổi chỉ thêm tham số tuỳ chọn; giá trị mặc định giữ nguyên như bài báo.
 
 - `multilingual_repeated_sampling.py`: thêm `--max-model-len`, `--max-tokens`, `--num-questions`.
+  Bỏ qua bước đồng bộ cuối (`init_process_group` + `barrier`) khi process group đã được vLLM
+  khởi tạo sẵn: với `--dp-size 1`, bước này gây lỗi `trying to initialize the default process group twice!`
+  sau khi file kết quả đã ghi xong. Nếu process group chưa được khởi tạo, code vẫn đồng bộ như cũ.
 - `evaluate_similarity.py`: thêm `--embed-model`, `--cpu-offload-gb`, `--max-model-len`,
   `--gpu-memory-utilization`; tự tạo thư mục đầu ra.
 - `evaluate_distinct.py`: tự tạo thư mục đầu ra.
@@ -112,7 +129,43 @@ Các thay đổi chỉ thêm tham số tuỳ chọn; giá trị mặc định gi
 - Thêm `requirements.txt`, `run_pipeline.sh` và tài liệu này.
 
 Những điểm khác cấu hình bài báo do giới hạn phần cứng (GPU 8 GB):
-_(điền sau khi chạy: model, MAX_MODEL_LEN/MAX_TOKENS, model embedding, thời gian chạy)_
+
+| | Bài báo | Nhóm |
+|---|---|---|
+| Model sinh mẫu | Qwen3-8B (bf16, khoảng 16 GB) | Qwen3-1.7B |
+| `MAX_MODEL_LEN` / `MAX_TOKENS` | 16384 / 8192 | 8192 / 4096 |
+| Model embedding | Qwen3-Embedding-8B | Qwen3-Embedding-0.6B |
+| Thời gian chạy | – | _(điền sau khi chạy đủ; ước lượng ở [TIMING.md](TIMING.md))_ |
+
+Vì model embedding khác, giá trị tuyệt đối của Similarity không so được với số của tác giả;
+chỉ nên so các ngôn ngữ của nhóm với nhau.
+
+### Hạn chế: ngôn ngữ ít tài nguyên với Qwen3-1.7B
+
+Chạy thử 10 câu NoveltyBench đầu × 20 mẫu cho mỗi ngôn ngữ, với Qwen3-1.7B, `MAX_TOKENS=4096`,
+trên RTX 4060 Laptop 8 GB (ngày 10/12/2026). "Mẫu lặp" là mẫu có một câu xuất hiện từ 10 lần trở lên.
+"Câu chấm được" là câu hỏi còn ≥ 15 câu trả lời tiếng Anh, vì `show_*.py` bỏ qua câu hỏi có ít hơn 15.
+
+| Ngôn ngữ | Thời gian sinh (10 câu) | Mẫu lặp | Mẫu đóng `</think>` | Câu chấm được | Distinct ↑ | Similarity ↓ |
+|---|---|---|---|---|---|---|
+| `en` | ~4,7 phút | 4/200 | 197/200 | 10/10 | 32,67 | 74,79 |
+| `zh` | ~2,9 phút | 0/200 | 200/200 | 10/10 | 28,67 | 74,76 |
+| `oc` | ~10,7 phút | 36/200 | 160/200 | 8/10 | 47,50 | 67,66 |
+| `iw` | ~25 phút | 114/200 | 72/200 | **0/10** | – | – |
+| `tl` | ~35,6 phút | 146/200 | 48/200 | **0/10** | – | – |
+
+- Khi bị ép suy nghĩ bằng tiếng Tagalog (`tl`) hoặc tiếng Hebrew (`iw`), Qwen3-1.7B thường rơi vào
+  vòng lặp ngay từ đầu, lặp một câu tới khi chạm `MAX_TOKENS` và không đóng `</think>`. Mẫu đó
+  không có câu trả lời tiếng Anh. Cột `tl` và `iw` vì vậy không có điểm (`show_distinct.py` in `0.0`).
+  Qwen3-8B của tác giả cũng lặp, nhưng ít hơn nhiều (ví dụ `tl`: 425/2000 mẫu).
+- Các mẫu lặp chạy đủ 4096 token và chiếm hết KV cache. vLLM phải preempt và tính lại, nên tốc độ
+  giảm từ khoảng 780 xuống 320–400 token/s. Mỗi ngôn ngữ này chậm hơn `en` khoảng 5–8 lần.
+- Với `oc`, model hầu như không suy nghĩ bằng tiếng Occitan mà bằng tiếng Catalan, có lẫn tiếng
+  Tây Ban Nha: ép ngôn ngữ suy nghĩ không có tác dụng hoàn toàn. Điểm `oc` chỉ dựa trên những câu
+  còn đủ mẫu, nên không so sánh trực tiếp được với các cột khác.
+- Nhóm giữ nguyên cấu hình (không thêm `repetition_penalty`) để không làm thay đổi phương pháp,
+  và ghi nhận đây là hạn chế khi áp dụng phương pháp cho model nhỏ. Cột `mix` vẫn được tính,
+  nhưng `tl`/`iw` góp ít mẫu hơn vào đó.
 
 ## 6. Kết quả
 

@@ -227,6 +227,12 @@ def main(
 
     # 🛑 Synchronization block starts here
     import torch.distributed as dist
+    if dist.is_initialized():
+        # Added for reproduction: with --dp-size 1, vLLM has already created the default
+        # process group, so a second init_process_group raises. Nothing to sync; skip.
+        print(f"[Rank {global_dp_rank}] Process group already initialized, skipping barrier.")
+        sleep(1)
+        return
     init_method=f"tcp://{dp_master_ip}:{dp_master_port+1000}"
     print(
         f"[Rank {global_dp_rank}] Preparing init_process_group with: "

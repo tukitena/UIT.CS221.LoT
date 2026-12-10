@@ -14,3 +14,5 @@ aiofiles
 pydantic
 openai==2.8.1
 huggingface_hub
+# Tokenizer DeBERTa (Distinct Score). sentencepiece>=0.2.3 cần protobuf>=5.26, xung đột với protobuf 4.25 của môi trường này.
+sentencepiece==0.2.1
