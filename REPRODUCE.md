@@ -135,10 +135,22 @@ Những điểm khác cấu hình bài báo do giới hạn phần cứng (GPU 8
 | Model sinh mẫu | Qwen3-8B (bf16, khoảng 16 GB) | Qwen3-1.7B |
 | `MAX_MODEL_LEN` / `MAX_TOKENS` | 16384 / 8192 | 8192 / 4096 |
 | Model embedding | Qwen3-Embedding-8B | Qwen3-Embedding-0.6B |
-| Thời gian chạy | – | _(điền sau khi chạy đủ; ước lượng ở [TIMING.md](TIMING.md))_ |
+| Thời gian chạy | – | Sinh mẫu khoảng 34 giờ máy (chia 4 người), chấm điểm khoảng 1,1 giờ |
 
 Vì model embedding khác, giá trị tuyệt đối của Similarity không so được với số của tác giả;
 chỉ nên so các ngôn ngữ của nhóm với nhau.
+
+Phần cứng và thời gian sinh mẫu thực tế (đủ 100 câu × 20 mẫu, ngày 11–13/12/2026, lấy từ log của từng người):
+
+| Người | GPU | Kiểu số | Thời gian từng ngôn ngữ |
+|---|---|---|---|
+| Kiệt | RTX 4060 Laptop 8 GB | bf16 | `en` 28 phút, `it` 1 giờ 04, `ru` 38 phút, `de` 36 phút, `da` 1 giờ 38, `sv` 1 giờ 34 |
+| Lộc | GPU 6 GB | bf16 | `tl` khoảng 16 giờ 04 |
+| Kiên | Tesla T4 16 GB | fp16 | `iw` khoảng 3 giờ 45, `zh` khoảng 32 phút, `es` khoảng 40 phút |
+| Lam | Tesla T4 16 GB (Kaggle) | fp16 | `bg` 1 giờ 58, `fr` 41 phút, `ms` 34 phút, `oc` 1 giờ 36, `no` 2 giờ 33 |
+
+T4 không hỗ trợ bf16 nên 8 ngôn ngữ của Kiên và Lam chạy bằng fp16. Các tham số sinh mẫu khác giống nhau
+trên mọi máy; `GPU_UTIL` có khác nhưng chỉ ảnh hưởng tới bộ nhớ và tốc độ.
 
 ### Hạn chế: ngôn ngữ ít tài nguyên với Qwen3-1.7B
 
@@ -164,12 +176,33 @@ trên RTX 4060 Laptop 8 GB (ngày 10/12/2026). "Mẫu lặp" là mẫu có một
   Tây Ban Nha: ép ngôn ngữ suy nghĩ không có tác dụng hoàn toàn. Điểm `oc` chỉ dựa trên những câu
   còn đủ mẫu, nên không so sánh trực tiếp được với các cột khác.
 - Nhóm giữ nguyên cấu hình (không thêm `repetition_penalty`) để không làm thay đổi phương pháp,
-  và ghi nhận đây là hạn chế khi áp dụng phương pháp cho model nhỏ. Cột `mix` vẫn được tính,
-  nhưng `tl`/`iw` góp ít mẫu hơn vào đó.
+  và ghi nhận đây là hạn chế khi áp dụng phương pháp cho model nhỏ. Cột `mix` lấy câu trả lời
+  đầu tiên của mỗi ngôn ngữ và cần đủ 15 mẫu, nên câu hỏi nào thiếu câu trả lời ở bất kỳ ngôn ngữ nào
+  sẽ bị loại hẳn. Khi chạy đủ, `iw` thiếu 2 câu và `tl` thiếu 4 câu, nên `mix` còn 94/100 câu.
 
 ## 6. Kết quả
 
-_(điền sau khi chạy: bảng Distinct/Similarity của nhóm đặt cạnh số gốc của tác giả bên dưới)_
+Kết quả của nhóm (Qwen3-1.7B, T = 0.6, 100 câu × 20 mẫu, chấm ngày 13/12/2026). "Số câu" là số câu hỏi
+có ít nhất 15 câu trả lời tiếng Anh, tức là số câu được tính vào điểm trung bình:
+
+| | en | it | ms | zh | ru | de | iw | bg | da | no | sv | es | tl | oc | fr | **mix** |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Distinct ↑ | 38.60 | 53.49 | 43.91 | 43.47 | 52.11 | 54.69 | – | 50.67 | 53.60 | 53.83 | 51.41 | 49.21 | – | 53.33 | 49.06 | **60.92** |
+| Similarity ↓ | 81.74 | 81.52 | 84.87 | 84.19 | 80.55 | 80.15 | – | 82.74 | 80.72 | 83.42 | 83.19 | 83.54 | – | 81.88 | 82.51 | **79.45** |
+| Số câu | 100 | 87 | 99 | 100 | 98 | 98 | 0 | 40 | 74 | 27 | 66 | 97 | 0 | 70 | 92 | 94 |
+
+Nhận xét:
+
+- **Kết luận chính của bài báo được tái lập:** `mix` đa dạng nhất ở cả hai thước đo. Điều này vẫn đúng khi so
+  `mix` với từng ngôn ngữ chỉ trên những câu hỏi cả hai cùng có điểm. Ví dụ với `en` (94 câu chung):
+  Distinct 60.92 so với 38.79, Similarity 79.45 so với 81.68.
+- **Distinct:** cả 13 ngôn ngữ khác có điểm đều cao hơn `en`, cùng xu hướng với bài báo.
+- **Similarity chỉ khớp một phần:** khi so với `en` trên cùng câu hỏi, `it ru de da oc bg` đa dạng hơn, còn
+  `ms zh no sv es fr` kém đa dạng hơn. Trong bài báo, mọi ngôn ngữ đều đa dạng hơn `en`.
+- `tl` và `iw` không có câu nào đủ 15 câu trả lời. Script in `0.0` cho hai cột này, nhưng đó là thiếu dữ liệu,
+  không phải điểm 0.
+- Điểm của `no` (27 câu) và `bg` (40 câu) kém tin cậy. Các cột tính trên số câu khác nhau, nên cần thận trọng
+  khi so trực tiếp hai cột trong bảng.
 
 Số gốc của tác giả (Qwen3-8B, T = 0.6, lấy từ `evaluation_results/` trong repo):
 
