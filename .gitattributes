@@ -1,1 +1,3 @@
 *.sh text eol=lf
+# Giữ LF để SHA-256 của bộ câu hỏi không đổi khi checkout trên Windows
+data/semantic-*/*.json text eol=lf

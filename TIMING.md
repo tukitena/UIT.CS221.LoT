@@ -77,5 +77,5 @@ Mười câu đầu chưa chắc đại diện cho cả bộ, nên các con số
 | D (gom file + chấm điểm) | `en it ru de da sv` | khoảng 4 giờ + 1,5 giờ chấm |
 
 Mỗi người chạy `STEPS=generate LANGS="..."` với đúng `MODEL`, `MAX_MODEL_LEN`, `MAX_TOKENS`, `SAMPLE_NUM`
-như trên, rồi gửi các file `repro_output_english_answer/*.jsonl` cho người D. Người D chạy
+như trên, rồi gửi các file `outputs/novelty/repro_output_english_answer/*.jsonl` cho người D. Người D chạy
 `STEPS="distinct similarity show"` với đủ 15 ngôn ngữ.

@@ -1,0 +1,52 @@
+{
+  "settings": {
+    "model": "Qwen/Qwen3-1.7B",
+    "revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+    "dtype": "half",
+    "backend": "vllm",
+    "vllm": "0.8.5",
+    "transformers": "4.57.3",
+    "torch": "2.6.0+cu124",
+    "max_model_len": 8192,
+    "max_tokens": 4096,
+    "sample_num": 20,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "top_k": 20,
+    "seed": 42,
+    "dataset": "semantic-diversity-qa",
+    "dataset_path": "data/semantic-diversity-qa/qa_150.json",
+    "selection_id": "semantic-qa-150-v1",
+    "selection_sha256": "835543860d617f165b799c007f3a225f7c32d9b1c7319cf38eb6205370c8241c",
+    "original_data_sha256": "dd1273948aa2c3972199223e775e75cca957942be1e94d719bed0412d572912a",
+    "num_questions": 150,
+    "category_counts": {
+      "Alternative Uses Task": 30,
+      "Impossible Situations / Consequences Task": 30,
+      "Improvement Task": 30,
+      "Just Suppose Task": 30,
+      "Bridge-the-Associative-Gap Task": 30
+    },
+    "source_sha256": "01790b0d0d514aba1b18d8a77fd66471713d62d6f538dd1a1c797ed4c7c75d6c",
+    "data_sha256": "444ee5de3ea9cbc7ed17ae3be2f1dda82dc0a4c373cbcec6cac904308ac9e5be",
+    "loader_sha256": "1c8ed462e76a797d8b1b22bb39a84e39de5c7214fe52926ebdbe183f53f53d9e",
+    "pipeline_sha256": "6ea7b8cdd5d7357f5cf75935723f28f834f081ee0874ff1e970312b8bb33f77d",
+    "question_index_sha256": "aa3e2ced28d55961476ed3ba4bfb98b564118aacc6286732c17edb2a9b42a881",
+    "prompt_sha256": "7a033f95370feef01f73fac02fe7d37ba523d01aff9aff9d9e9bb2b27bcc3a7a"
+  },
+  "runs": [
+    {
+      "dataset": "semantic-diversity-qa",
+      "num_questions": 150,
+      "language": "bg",
+      "started_utc": "2026-12-13T21:40:31.166716+00:00",
+      "gpu": "Tesla T4",
+      "dtype": "half",
+      "gpu_util": 0.85,
+      "status": "completed",
+      "finished_utc": "2026-12-14T01:43:09.305079+00:00",
+      "elapsed_seconds": 14558.14
+    }
+  ],
+  "restored_sources": []
+}

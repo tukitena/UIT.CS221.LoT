@@ -5,3 +5,4 @@ deberta-v3/
 smoke_output*/
 timing_*/
 *.log
+pdf/

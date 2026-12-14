@@ -97,11 +97,12 @@ EMBED_MODEL=Qwen/Qwen3-Embedding-0.6B bash run_pipeline.sh
 |---|---|---|
 | `MODEL` | `Qwen/Qwen3-8B` | Model sinh mẫu |
 | `SAMPLE_NUM` | 20 | Số mẫu mỗi câu hỏi mỗi ngôn ngữ. Phải ≥ 15 vì bảng dùng 15 mẫu đầu |
-| `NUM_QUESTIONS` | 0 (cả 100 câu) | Chỉ dùng N câu đầu của NoveltyBench-curated |
+| `NUM_QUESTIONS` | 0 (tất cả) | Chỉ dùng N câu đầu của dataset |
 | `MAX_MODEL_LEN` / `MAX_TOKENS` | 16384 / 8192 | Độ dài ngữ cảnh / số token sinh tối đa |
 | `GPU_UTIL`, `MAX_NUM_SEQS` | 0.95, 64 | Tham số bộ nhớ và batch của vLLM |
 | `EMBED_MODEL`, `EMBED_OFFLOAD_GB` | `Qwen/Qwen3-Embedding-8B`, 0 | Model embedding; số GB trọng số đẩy sang RAM |
-| `GEN_DIR`, `RES_DIR` | `repro_output`, `repro_evaluation_results` | Thư mục đầu ra (không ghi đè dữ liệu gốc của tác giả) |
+| `DATASET` | `novelty` | `novelty` (NoveltyBench, 100 câu) hoặc `semantic-qa-150` (mục 7) |
+| `GEN_DIR`, `RES_DIR` | `outputs/$DATASET/repro_output`, `outputs/$DATASET/repro_evaluation_results` | Thư mục đầu ra, tách riêng theo dataset (không ghi đè dữ liệu gốc của tác giả) |
 | `STEPS` | `generate distinct similarity show` | Chọn bước cần chạy |
 | `LANGS` | 15 ngôn ngữ | Cột `mix` chỉ được tính khi chạy đủ 15 ngôn ngữ |
 
@@ -210,3 +211,102 @@ Số gốc của tác giả (Qwen3-8B, T = 0.6, lấy từ `evaluation_results/`
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Distinct ↑ | 28.55 | 34.60 | 33.47 | 29.00 | 34.14 | 35.67 | 41.33 | 39.80 | 36.03 | 39.69 | 36.74 | 32.33 | 38.35 | 38.87 | 33.93 | **43.73** |
 | Similarity ↓ | 87.28 | 85.43 | 86.53 | 86.73 | 85.57 | 85.14 | 83.66 | 84.89 | 84.79 | 83.93 | 85.14 | 85.76 | 83.20 | 80.79 | 84.57 | **82.84** |
+
+## 7. Dataset thứ hai: Semantic Diversity QA (150 câu)
+
+Nguồn: [sociocom/semantic-diversity-qa](https://github.com/sociocom/semantic-diversity-qa), dữ liệu của bài báo
+[Single-Agent Generation Surpasses Multi-Agent Systems in Semantic Diversity](https://aclanthology.org/2026.findings-acl.1894/)
+(Findings of ACL 2026). Trích dẫn xem `data/semantic-diversity-qa/README.md`.
+
+- `data/semantic-diversity-qa/qa.json`: bộ gốc, 300 câu (5 nhóm × 60).
+- `data/semantic-qa-150/qa_150.json`: bộ nhóm đã chốt (`semantic-qa-150-v1`), 150 câu (5 nhóm × 30).
+  SHA-256 `444ee5de3ea9cbc7ed17ae3be2f1dda82dc0a4c373cbcec6cac904308ac9e5be`.
+- `data/semantic-qa-150/question_index_150.json`: đối chiếu `idx` mới (0–149) với vị trí trong bộ gốc.
+
+Output nằm trong `outputs/semantic-qa-150/`, cùng cấu trúc với `outputs/novelty/`. Tên file không ghi dataset,
+nên không chép lẫn file giữa hai thư mục.
+
+```bash
+# Chạy thử: 3 câu đầu, ghi ra thư mục riêng (không dùng NUM_QUESTIONS với thư mục output thật)
+DATASET=semantic-qa-150 LANGS=en NUM_QUESTIONS=3 GEN_DIR=smoke_output RES_DIR=smoke_output_eval \
+STEPS="generate distinct similarity" MODEL=Qwen/Qwen3-1.7B MAX_MODEL_LEN=8192 MAX_TOKENS=4096 GPU_UTIL=0.85 \
+EMBED_MODEL=Qwen/Qwen3-Embedding-0.6B bash run_pipeline.sh
+
+# Sinh mẫu cho các ngôn ngữ được phân công
+mkdir -p outputs/semantic-qa-150/logs
+DATASET=semantic-qa-150 LANGS="<các ngôn ngữ>" STEPS=generate MODEL=Qwen/Qwen3-1.7B MAX_MODEL_LEN=8192 \
+MAX_TOKENS=4096 GPU_UTIL=0.85 bash run_pipeline.sh 2>&1 | tee -a outputs/semantic-qa-150/logs/run_<Tên>.log
+
+# Khi đã chép file của cả nhóm vào outputs/semantic-qa-150/: kiểm tra, rồi chấm điểm đủ 15 ngôn ngữ + mix
+python check_outputs.py --dataset semantic-qa-150 && \
+DATASET=semantic-qa-150 STEPS="distinct similarity show" MODEL=Qwen/Qwen3-1.7B GPU_UTIL=0.85 \
+EMBED_MODEL=Qwen/Qwen3-Embedding-0.6B bash run_pipeline.sh 2>&1 | tee -a outputs/semantic-qa-150/logs/eval_<Tên>.log
+```
+
+`check_outputs.py` báo lỗi nếu thiếu file, sai bộ câu hỏi, sai thứ tự, sai ngôn ngữ hoặc sai số mẫu.
+Nó không biết được `MAX_TOKENS` mỗi người đã dùng, nên vẫn phải đối chiếu log.
+
+### Kết quả trên 150 câu
+
+Qwen3-1.7B, T = 0.6, 150 câu × 20 mẫu, cùng cấu hình với mục 6, chấm ngày 15/12/2026 (Distinct và Similarity
+cho 15 ngôn ngữ + `mix` mất khoảng 1 giờ 10 trên RTX 4060 Laptop). "Số câu" là số câu hỏi có ít nhất 15 câu
+trả lời tiếng Anh, tức là số câu được tính vào điểm trung bình:
+
+| | en | it | ms | zh | ru | de | iw | bg | da | no | sv | es | tl | oc | fr | **mix** |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Distinct ↑ | 16.89 | 29.50 | 26.80 | 19.51 | 26.67 | 31.32 | – | 21.08 | 21.35 | 15.24 | 27.29 | 27.45 | – | 25.32 | 31.97 | **36.48** |
+| Similarity ↓ | 93.96 | 91.67 | 92.25 | 93.81 | 92.72 | 91.74 | – | 90.47 | 90.66 | 89.50 | 89.92 | 92.51 | – | 90.51 | 92.12 | **90.25** |
+| Số câu | 150 | 139 | 150 | 150 | 150 | 146 | 0 | 37 | 79 | 7 | 86 | 145 | 0 | 129 | 147 | 146 |
+
+Các cột tính trên số câu khác nhau, nên bảng dưới so `mix` với từng ngôn ngữ chỉ trên những câu cả hai cùng có
+điểm. Trong ngoặc vuông là khoảng tin cậy 95% của chênh lệch (`mix` trừ ngôn ngữ đó), tính bằng bootstrap
+theo câu hỏi, 4000 lần lấy mẫu lại. Khoảng chứa 0 nghĩa là chưa kết luận được.
+
+| Ngôn ngữ | Câu chung | Distinct: ngôn ngữ / `mix` | Chênh lệch | Similarity: ngôn ngữ / `mix` | Chênh lệch |
+|---|---|---|---|---|---|
+| `en` | 146 | 16.99 / 36.48 | +19.50 [16.89, 22.28] | 93.92 / 90.25 | −3.67 [−4.06, −3.30] |
+| `it` | 135 | 29.68 / 33.48 | +3.80 [1.78, 5.83] | 91.63 / 90.16 | −1.47 [−1.85, −1.10] |
+| `ms` | 146 | 27.08 / 36.48 | +9.41 [7.40, 11.46] | 92.20 / 90.25 | −1.95 [−2.30, −1.61] |
+| `zh` | 146 | 19.68 / 36.48 | +16.80 [14.16, 19.63] | 93.78 / 90.25 | −3.53 [−3.91, −3.15] |
+| `ru` | 146 | 26.99 / 36.48 | +9.50 [7.26, 11.87] | 92.72 / 90.25 | −2.46 [−2.81, −2.13] |
+| `de` | 142 | 31.46 / 35.63 | +4.18 [1.74, 6.48] | 91.73 / 90.19 | −1.53 [−1.88, −1.18] |
+| `bg` | 35 | 21.33 / 23.62 | +2.29 [−1.14, 5.71] | 90.66 / 90.18 | −0.47 [−1.10, 0.20] |
+| `da` | 77 | 21.47 / 25.80 | +4.33 [1.56, 7.01] | 90.71 / 89.42 | −1.29 [−1.81, −0.80] |
+| `no` | 7 | 15.24 / 14.29 | −0.95 [−6.67, 5.71] | 89.50 / 89.21 | −0.29 [−1.91, 1.05] |
+| `sv` | 85 | 27.45 / 27.84 | +0.39 [−2.27, 2.98] | 89.99 / 89.65 | −0.34 [−0.86, 0.15] |
+| `es` | 141 | 27.52 / 36.26 | +8.75 [6.43, 11.06] | 92.48 / 90.21 | −2.27 [−2.65, −1.90] |
+| `oc` | 125 | 25.17 / 31.09 | +5.92 [3.57, 8.21] | 90.52 / 89.98 | −0.54 [−0.94, −0.14] |
+| `fr` | 143 | 32.40 / 35.62 | +3.22 [1.17, 5.41] | 92.11 / 90.22 | −1.90 [−2.23, −1.57] |
+
+Nhận xét:
+
+- **Xu hướng chính của bài báo được lặp lại trên bộ câu hỏi thứ hai:** `mix` có Distinct cao nhất. So trên cùng
+  câu hỏi, `mix` đa dạng hơn rõ ở cả hai thước đo so với 10 ngôn ngữ (`en it ms zh ru de da es oc fr`).
+- **Với `sv`, `bg`, `no` thì chưa kết luận được:** khoảng tin cậy ở cả hai thước đo đều chứa 0. Trong bảng đầu,
+  `sv` và `no` có Similarity thấp hơn `mix` vì được tính trên ít câu hơn; trên cùng câu hỏi thì `mix` thấp hơn một chút.
+- **`en` kém đa dạng nhất:** so với `en` trên cùng câu hỏi, cả 12 ngôn ngữ khác có điểm đều có Distinct cao hơn và
+  Similarity thấp hơn. Riêng Similarity của `zh` gần như bằng `en` (93.81 so với 93.96, khoảng tin cậy chứa 0).
+  `no` trông có Distinct thấp hơn `en` trong bảng đầu chỉ vì có 7 câu; trên 7 câu đó `en` đạt 8.57.
+- **Khác với NoveltyBench:** ở đó Similarity chỉ khớp một phần với bài báo, còn ở bộ này mọi ngôn ngữ có điểm đều
+  không kém đa dạng hơn `en`, đúng xu hướng của bài báo.
+- **Mức đa dạng thấp hơn nhiều so với NoveltyBench** (Distinct của `mix` 36.48 so với 60.92, của `en` 16.89 so với
+  38.60). Nhóm chưa kiểm chứng nguyên nhân.
+
+Hạn chế:
+
+- `tl` và `iw` không có câu nào đủ 15 câu trả lời. Script in `0.0` cho hai cột này, nhưng đó là thiếu dữ liệu,
+  không phải điểm 0. Nguyên nhân là model lặp vòng, như ở mục 5.
+- Điểm của `no` (7 câu) và `bg` (37 câu) kém tin cậy.
+- `mix` còn 146/150 câu, vì 4 câu không có câu trả lời nào ở một ngôn ngữ: `idx` 62 (`no`), 85 (`iw`), 112 và 132 (`tl`).
+- Năm ngôn ngữ chạy bằng bf16, mười ngôn ngữ còn lại chạy bằng fp16 (T4 không hỗ trợ bf16).
+
+Số câu trả lời tiếng Anh thu được và thời gian sinh mẫu (ngày 12–15/12/2026, lấy từ `outputs/semantic-qa-150/logs/`):
+
+| Người | GPU | Kiểu số | Ngôn ngữ: số câu trả lời / 3000, thời gian |
+|---|---|---|---|
+| Kiệt | RTX 4060 Laptop 8 GB | bf16 | `en` 3000, 1 giờ 06; `it` 2759, 1 giờ 51; `ru` 2987, 1 giờ 04; `de` 2841, 1 giờ 21; `da` 2123, 3 giờ 34 |
+| Lộc | Tesla T4 16 GB | fp16 | `sv` 2240, ít nhất 2 giờ 23; `tl` 592, ít nhất 6 giờ 57 |
+| Kiên | Tesla T4 16 GB | fp16 | `zh` 2995, 1 giờ 05; `es` 2785, ít nhất 1 giờ 06; `iw` 659, ít nhất 6 giờ 53 |
+| Lam | Tesla T4 16 GB (Kaggle) | fp16 | `bg` 1774, 4 giờ 03; `fr` 2871, 1 giờ 19; `ms` 2923, 1 giờ 21; `oc` 2597, 2 giờ 09; `no` 1103, 5 giờ 33 |
+
+"Ít nhất" là vì log không ghi giờ kết thúc, nên chỉ tính được tới dòng log cuối cùng có mốc giờ.

@@ -23,7 +23,7 @@ def parse_args():
     parser.add_argument("--language", type=str)
     parser.add_argument("--flag", type=int, default=0)
     parser.add_argument("--temperature", type=float, default=0.7)
-    parser.add_argument("--data_name", type=str, choices=['novelty', 'infinity'])
+    parser.add_argument("--data_name", type=str, choices=['novelty', 'infinity', 'semantic-qa-150'])
     parser.add_argument("--output_path", type=str)
     parser.add_argument("--sample_num", type=int, default=1)
     parser.add_argument("--dp-size", type=int, default=8, help="Data parallel size")
@@ -96,6 +96,11 @@ def main(
     elif args.data_name == "infinity":
         ds = load_dataset("liweijiang/infinite-chats-eval")
         questions = ds['train']['query']
+    elif args.data_name == "semantic-qa-150":
+        # 150 questions (5 categories x 30) from sociocom/semantic-diversity-qa, flattened in file order.
+        with open("data/semantic-qa-150/qa_150.json", 'r', encoding="utf-8") as f:
+            questions = [q for group in json.load(f).values() for q in group]
+        assert len(questions) == 150
     if args.num_questions > 0:
         questions = questions[:args.num_questions]
     ### Step 1. Thinking Language Control and Repeated Sampling (Sec 3.1)
